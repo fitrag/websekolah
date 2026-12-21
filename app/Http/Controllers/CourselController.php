@@ -2,182 +2,180 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\{Berita, Carousel, Category};
+use App\Support\SliderImage;
 use Illuminate\Http\Request;
-use App\Models\{Carousel,Category};
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use File;
 
 class CourselController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        $coursels= Carousel::all();
+        $coursels = Carousel::all();
         return view('admin.coursel.coursel', compact('coursels'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create()
     {
         return view('admin.coursel.tambah', [
-            'coursel' => New Carousel(),
+            'coursel' => new Carousel(),
             'categories' => Category::get(),
         ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        $request->validate([
-            'thumbnail' => 'image|mimes:jpeg,png,jpg,svg|max:2048'
+        $data = $request->validate($this->rules(true), $this->messages());
+
+        $thumbnail = $this->storeImage($request);
+        if ($thumbnail instanceof \Illuminate\Http\RedirectResponse) {
+            return $thumbnail;
+        }
+
+        Carousel::create([
+            'categorie_id' => $data['category'],
+            'user_id'      => auth()->id(),
+            'title'        => $data['title'],
+            'slug'         => $this->uniqueSlug($data['title']),
+            'body'         => $data['body'],
+            'thumbnail'    => $thumbnail,
+            'embeded'      => $this->normalizeEmbed($data['embeded'] ?? null),
+            'link'         => $data['link'] ?? null,
+            'status'       => $data['status'],
         ]);
 
-        $attr = $request->all();
-        $slug =  \Str::slug(request('title'));
-        $attr['slug'] = $slug;
-
-        // $filename = null;
-
-        if($request->file('thumbnail') == '') {
-            $thumbnail = NULL;
-        } else {
-            $file = $request->file('thumbnail');
-            $dt = Carbon::now();
-            $acak  = $file->getClientOriginalExtension();
-            $file = $request->file('thumbnail');
-            $filename = $request->category.'-'.$dt->format('Y-m-d-H-i-s').'.'.$acak; 
-            $request->file('thumbnail')->move("images/slider", $filename);
-            $thumbnail = $filename;
-
-        }
-        
-        
-        $attr['categorie_id'] = request('category');
-
-        // dd($attr);
-        $attr['thumbnail'] = $thumbnail;
-        $attr['status'] = request('status');
-        $attr['link'] = request('link');
-        $attr['user_id'] = auth()->id();
-        
-        //create new post
-        $coursel = Carousel::create($attr);
-
-        
-        // session()->flash('success', 'berhasil di simpan');
-        
-        return redirect()->to('admin/coursels')->with('success', 'Berhasil menambahkan data Slider');;
+        return redirect()->to('admin/coursels')->with('success', 'Berhasil menambahkan data Slider');
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function show(string $id)
     {
         //
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit($id)
     {
         $categories = Category::all();
         $coursel = Carousel::findOrFail($id);
-        return view('admin.coursel.edit_coursel',compact('coursel','categories'));
+        return view('admin.coursel.edit_coursel', compact('coursel', 'categories'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, $id)
     {
-        $categories = Carousel::find($id);
+        $coursel = Carousel::findOrFail($id);
+        $data = $request->validate($this->rules(false), $this->messages());
 
-        // $request->validate([
-        //     'thumbnail' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048'
-        // ]);
+        $attributes = [
+            'categorie_id' => $data['category'],
+            'title'        => $data['title'],
+            'slug'         => $this->uniqueSlug($data['title'], $coursel->id),
+            'body'         => $data['body'],
+            'embeded'      => $this->normalizeEmbed($data['embeded'] ?? null),
+            'link'         => $data['link'] ?? null,
+            'status'       => $data['status'],
+        ];
 
-        if ($request->has('thumbnail')) {
-           $imagePath = public_path('images/slider/' . $categories->thumbnail);
-            if (file_exists($imagePath)) {
-                unlink($imagePath); // hapus gambar dari folder public
+        if ($request->hasFile('thumbnail')) {
+            $thumbnail = $this->storeImage($request);
+            if ($thumbnail instanceof \Illuminate\Http\RedirectResponse) {
+                return $thumbnail;
             }
 
-            $file = $request->file('thumbnail');
-            $dt = Carbon::now();
-            $acak  = $file->getClientOriginalExtension();
-            $file = $request->file('thumbnail');
-            $filename = $request->category.'-'.$dt->format('Y-m-d-H-i-s').'.'.$acak; 
-            $request->file('thumbnail')->move("images/slider", $filename);
-            $thumbnail = $filename;
+            SliderImage::delete($coursel->thumbnail);
+            $attributes['thumbnail'] = $thumbnail;
+        }
 
-           Carousel::find($id)->update([
-                'categorie_id'  => $request->get('categorie_id'),
-                'title'         => $request->get('title'),
-                'body'          => $request->get('body'),
-                'embeded'       => $request->get('embeded'),
-                'status'        => $request->get('status'),
-                'link'          => $request->get('link'),
-                'thumbnail'     => $thumbnail,
-            ]);
+        $coursel->update($attributes);
 
-            return redirect()->route('admin.coursels')->with('success', 'Data berhasil diperbarui.');
-            }
-
-            else
-            {
-                Carousel::find($id)->update([
-                'categorie_id'   => $request->get('categorie_id'),
-                'title'          => $request->get('title'),
-                'body'           => $request->get('body'),
-                'embeded'        => $request->get('embeded'),
-                'status'         => $request->get('status'),
-                'link'           => $request->get('link'),
-            ]);
-
-            }
-        
-
-
-        
-
-        
-        // $update = $categories->update($request->all());
-        // if($update)
-        // {
-            return redirect()->route('admin.coursels')->with('success', 'Data berhasil diperbarui.');
-        // }
-        // else
-        // {
-        //     return redirect()->back()->with('success','Gagal update data');
-        // }
+        return redirect()->route('admin.coursels')->with('success', 'Data berhasil diperbarui.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(Carousel $coursel)
     {
-        $imagePath = public_path('images/slider/' . $coursel->thumbnail);
-        if (file_exists($imagePath)) {
-            unlink($imagePath); // hapus gambar dari folder public
-        }
-        
-        $delete = $coursel->delete();
-        if($delete){
+        SliderImage::delete($coursel->thumbnail);
+
+        if ($coursel->delete()) {
             return redirect()->route('admin.coursels')->with('success', 'Berhasil menghapus data');
-        }else{
-            return redirect()->back()->with('success', 'Gagal menghapus data');
         }
+
+        return redirect()->back()->with('success', 'Gagal menghapus data');
+    }
+
+    private function rules(bool $creating): array
+    {
+        return [
+            'title'     => 'required|string|max:255',
+            'category'  => 'required|exists:categories,id',
+            'body'      => 'required|string',
+            'thumbnail' => [
+                $creating ? 'required' : 'nullable',
+                'image',
+                'mimes:jpeg,png,jpg,webp',
+                'max:' . SliderImage::MAX_KB,
+                'dimensions:min_width=' . SliderImage::MIN_WIDTH . ',min_height=' . SliderImage::MIN_HEIGHT,
+            ],
+            'embeded'   => ['nullable', 'string', 'max:1000', function ($attribute, $value, $fail) {
+                $value = trim((string) $value);
+                if ($value !== '' && $value !== '-' && Berita::normalizeEmbedUrl($value) === null) {
+                    $fail('Link video tidak valid. Gunakan link YouTube/Vimeo/Google Drive atau kode embed (iframe).');
+                }
+            }],
+            'link'      => 'nullable|string|max:500',
+            'status'    => 'required|in:publish,pending',
+        ];
+    }
+
+    private function messages(): array
+    {
+        $w = SliderImage::MIN_WIDTH;
+        $h = SliderImage::MIN_HEIGHT;
+
+        return [
+            'title.required'      => 'Judul wajib diisi.',
+            'category.required'   => 'Kategori wajib dipilih.',
+            'category.exists'     => 'Kategori tidak valid.',
+            'body.required'       => 'Isi wajib diisi.',
+            'thumbnail.required'  => 'Gambar slider wajib diunggah.',
+            'thumbnail.image'     => 'File harus berupa gambar.',
+            'thumbnail.mimes'     => 'Format gambar harus JPG, PNG, atau WEBP.',
+            'thumbnail.max'       => 'Ukuran gambar maksimal 5 MB.',
+            'thumbnail.dimensions' => "Ukuran gambar terlalu kecil. Minimal {$w} x {$h} px (disarankan " . SliderImage::WIDTH . ' x ' . SliderImage::HEIGHT . ' px).',
+        ];
+    }
+
+    /** Simpan gambar slider (otomatis dipotong & di-resize ke ukuran standar). */
+    private function storeImage(Request $request)
+    {
+        try {
+            return SliderImage::store($request->file('thumbnail'));
+        } catch (\Throwable $e) {
+            return back()->withInput()->withErrors(['thumbnail' => 'Gambar gagal diproses: ' . $e->getMessage()]);
+        }
+    }
+
+    /** Slug unik agar tautan admin tidak tertukar antar slider berjudul sama. */
+    private function uniqueSlug(string $title, ?int $exceptId = null): string
+    {
+        $base = \Str::slug($title) ?: 'slider';
+        $slug = $base;
+        $i = 2;
+
+        while (Carousel::where('slug', $slug)
+            ->when($exceptId, fn ($query) => $query->where('id', '!=', $exceptId))
+            ->exists()) {
+            $slug = $base . '-' . $i;
+            $i++;
+        }
+
+        return $slug;
+    }
+
+    /** Kolom `embeded` tidak boleh null; "-" berarti tanpa video. */
+    private function normalizeEmbed(?string $value): string
+    {
+        $value = trim((string) $value);
+        if ($value === '' || $value === '-') {
+            return '-';
+        }
+
+        return Berita::normalizeEmbedUrl($value) ?? '-';
     }
 }

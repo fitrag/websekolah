@@ -72,16 +72,21 @@
                                                     <td>{{ $item->category->name }}</td>
                                                     <td>{{ $item->title}}</td> 
                                                     <td>{{ $item->slug}}</td>
-                                                    <td>{{ $item->body}}</td>
-                                                    <td>{{ $item->status}}</td>
+                                                    <td>{{ \Illuminate\Support\Str::limit(strip_tags($item->body), 90) }}</td>
                                                     <td>
-                                                    <img  style="width:500px;" class="card-img-top"src="{{ asset('images/slider/'. $item->thumbnail) }}" >  
+                                                        {{ $item->status }}
+                                                        @if($item->embed_url)
+                                                            <br><span class="badge badge-danger"><i class="fa fa-play"></i> Video</span>
+                                                        @endif
+                                                    </td>
+                                                    <td>
+                                                    <img style="width:240px; aspect-ratio:12/5; object-fit:cover; border-radius:8px;" src="{{ asset('images/slider/'. $item->thumbnail) }}" alt="{{ $item->title }}">  
                                                     </td>
                                                     <td class="text-center">
-                                                        <a href="{{route('admin.admin.coursel.update', $item->id)}}" class="btn btn-primary btn-sm">
+                                                        <a href="{{ url('admin/coursel/' . $item->id . '/edit') }}" class="btn btn-primary btn-sm" title="Edit">
                                                             <i class="fa fa-pencil"></i>
                                                         </a>
-                                                        <form action="admin/coursel/{{ $item->slug }}" class="d-inline" method="POST" onsubmit="return confirm('yakin hapus data')">
+                                                        <form action="{{ url('admin/admin/coursel/' . $item->id) }}" class="d-inline" method="POST" data-confirm="Apakah Anda yakin ingin menghapus slider ini?" data-confirm-item="{{ $item->title }}">
                                                             @method('delete')
                                                             @csrf
                                                             <button class="btn btn-danger btn-sm">

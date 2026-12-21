@@ -1,0 +1,107 @@
+name: Deploy ke VPS
+
+# Deploy manual: buka tab Actions di GitHub -> "Deploy ke VPS" -> Run workflow.
+# Tidak berjalan otomatis saat push, jadi aman untuk produksi.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch yang di-deploy'
+        required: true
+        default: 'main'
+        type: string
+      run_composer:
+        description: 'Jalankan composer install (pilih jika composer.json/lock berubah)'
+        required: true
+        default: true
+        type: boolean
+      run_migrations:
+        description: 'Jalankan php artisan migrate --force (BACKUP DATABASE DULU!)'
+        required: true
+        default: false
+        type: boolean
+
+# Satu deploy pada satu waktu; deploy berikutnya menunggu, tidak dibatalkan.
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: SSH deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Siapkan kunci SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SSH_PORT:=22}"
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Catat host key server agar koneksi tidak bisa dibajak.
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      - name: Deploy ke server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          BRANCH: ${{ inputs.branch }}
+          RUN_COMPOSER: ${{ inputs.run_composer }}
+          RUN_MIGRATIONS: ${{ inputs.run_migrations }}
+        run: |
+          set -euo pipefail
+          : "${SSH_PORT:=22}"
+          ssh -p "$SSH_PORT" -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            "$SSH_USER@$SSH_HOST" \
+            "bash -s -- '$DEPLOY_PATH' '$BRANCH' '$RUN_COMPOSER' '$RUN_MIGRATIONS'" <<'REMOTE'
+          set -euo pipefail
+          DEPLOY_PATH="$1"
+          BRANCH="$2"
+          RUN_COMPOSER="$3"
+          RUN_MIGRATIONS="$4"
+
+          cd "$DEPLOY_PATH"
+          echo "==> Deploy $BRANCH di $DEPLOY_PATH"
+
+          # Mode maintenance; selalu dinyalakan lagi walau deploy gagal.
+          php artisan down --retry=60 || true
+          trap 'php artisan up || true' EXIT
+
+          echo "==> Ambil kode terbaru dari GitHub"
+          git fetch origin "$BRANCH"
+          git checkout "$BRANCH"
+          git pull --ff-only origin "$BRANCH"
+
+          if [ "$RUN_COMPOSER" = "true" ]; then
+            echo "==> composer install"
+            composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+          fi
+
+          if [ "$RUN_MIGRATIONS" = "true" ]; then
+            echo "==> migrate (pastikan backup database sudah dibuat)"
+            php artisan migrate --force
+          fi
+
+          echo "==> Bersihkan & bangun cache"
+          php artisan optimize:clear
+          php artisan config:cache
+          php artisan route:cache
+          php artisan view:cache
+          php artisan storage:link || true
+          php artisan queue:restart || true
+
+          # Pastikan folder tulis tetap bisa ditulis web server.
+          chmod -R ug+rwx storage bootstrap/cache || true
+
+          php artisan up
+          echo "==> Selesai"
+          REMOTE

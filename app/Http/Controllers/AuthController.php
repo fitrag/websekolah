@@ -17,7 +17,7 @@ class AuthController extends Controller
     {
       if (Auth::check()) 
       {
-        return redirect('home');
+        return $this->redirectByLevel(Auth::user());
       }else{
         return view('login');
       }
@@ -30,18 +30,36 @@ class AuthController extends Controller
           'password' => $request->input('password'),
       ];
 
-      if (Auth::Attempt($data)) {
-          return redirect('admin/home');
+      if (Auth::attempt($data, $request->boolean('remember'))) {
+          $request->session()->regenerate();
+          return $this->redirectByLevel(Auth::user());
       }else{
-          Session::flash('error', 'User atau Password Salah');
-          return redirect()->route('login')->with('failed','Username atau password salah');
+          Session::flash('error', 'Username atau password salah.');
+          return redirect()->route('login')
+              ->withInput($request->only('username'))
+              ->with('failed','Username atau password salah.');
       }
     }
 
   public function logout(Request $request)
   {
     Auth::logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
     return redirect()->route('login'); 
   }
-}
 
+  private function redirectByLevel(User $user)
+  {
+    if ($user->isAdmin()) {
+      return redirect()->route('admin.home');
+    }
+
+    if ($user->isUserJurusan()) {
+      return redirect()->route('admin.jurusan.index');
+    }
+
+    Auth::logout();
+    return redirect()->route('login')->with('failed', 'Akun Anda belum memiliki level akses yang valid.');
+  }
+}

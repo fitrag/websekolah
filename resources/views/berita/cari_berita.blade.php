@@ -64,9 +64,10 @@
                 @php
                     $ber = App\Models\Berita::select('id','title','body','thumbnail','foto1','edit_at')
                         ->where([
-                                ['categorie_id','=',$berita->categorie_id],
+                                ['category_id','=',$berita->category_id],
                                 ['status', '=', 'publish'],
                             ])
+                        ->where('id', '!=', $berita->id)
                         ->orderby('id','DESC')
                         ->paginate(10);
                 @endphp
@@ -102,17 +103,17 @@
                 
                 <div class="row g-2 g-md-4">
                     <div class="col-6 col-md-4">
-                        <a href="{{ asset('images/berita/'.$berita->foto1) }}" data-gall="portfolioGallery" class="venobox preview-link" title="{{$item->title}}">
+                        <a href="{{ asset('images/berita/'.$berita->foto1) }}" data-gall="portfolioGallery" class="venobox preview-link" title="{{ $berita->title }}">
                             <img class="w-100 rounded mr-3" src="{{ asset('images/berita/'.$berita->foto1) }}" alt="">
                         </a>
                     </div>
                     <div class="col-6 col-md-4">
-                    <a href="{{ asset('images/berita/'.$berita->foto2) }}" data-gall="portfolioGallery" class="venobox preview-link" title="{{$item->title}}">
+                    <a href="{{ asset('images/berita/'.$berita->foto2) }}" data-gall="portfolioGallery" class="venobox preview-link" title="{{ $berita->title }}">
                             <img class="w-100 rounded mr-3" src="{{ asset('images/berita/'.$berita->foto2) }}" alt="">
                         </a>
                     </div>
                     <div class="col-6 col-md-4">
-                    <a href="{{ asset('images/berita/'.$berita->foto3) }}" data-gall="portfolioGallery" class="venobox preview-link" title="{{$item->title}}">
+                    <a href="{{ asset('images/berita/'.$berita->foto3) }}" data-gall="portfolioGallery" class="venobox preview-link" title="{{ $berita->title }}">
                             <img class="w-100 rounded mr-3" src="{{ asset('images/berita/'.$berita->foto3) }}" alt="">
                         </a>
                     </div>
@@ -120,6 +121,10 @@
             </div>
           </div>
         </div>
+        @php
+            $embedUrl = $berita->embed_url;
+        @endphp
+        @if ($embedUrl)
         <div class="row justify-content-left" data-aos="fade-up" data-aos-delay="300">
           <div class="col-xl-8 col-lg-10 mt-4">
             <div class="info-box">
@@ -128,13 +133,22 @@
                 <h3>Video</h3>
                 <br>
                 <div class="media py-4">
-                    <div class="media-body">
-                        {!! $berita->embeded !!}
+                    <div class="ratio ratio-16x9" style="overflow: hidden; border-radius: 14px; box-shadow: 0 12px 30px rgba(40, 25, 18, 0.12); width: 100%;">
+                        <iframe
+                            src="{{ $embedUrl }}"
+                            title="Video {{ $berita->title }}"
+                            style="border: 0;"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allowfullscreen
+                            loading="lazy"
+                            referrerpolicy="strict-origin-when-cross-origin">
+                        </iframe>
                     </div>
                 </div>
             </div>
           </div>
         </div>
+        @endif
 
       </div>
     </section>

@@ -145,10 +145,10 @@
     }, 1500, 'easeInOutExpo');
     return false;
   });
-  // Initiate the venobox plugin
-  $(window).on('load', function() {
+  // Initiate the venobox plugin (langsung, tanpa menunggu seluruh gambar selesai dimuat)
+  if (window.jQuery && jQuery.fn.venobox) {
     $('.venobox').venobox();
-  });
+  }
 
   // Clients carousel (uses the Owl Carousel library)
   $(".clients-carousel").owlCarousel({
@@ -177,7 +177,7 @@
   });
 
   // Porfolio isotope and filter
-  $(window).on('load', function() {
+  if ($('.portfolio-container').length && $.fn.isotope) {
     var portfolioIsotope = $('.portfolio-container').isotope({
       itemSelector: '.portfolio-item',
       layoutMode: 'fitRows'
@@ -192,12 +192,7 @@
       });
       aos_init();
     });
-
-    // Initiate venobox (lightbox feature used in portofilo)
-    $(document).ready(function() {
-      $('.venobox').venobox();
-    });
-  });
+  }
 
   // Portfolio details carousel
   $(".portfolio-details-carousel").owlCarousel({
@@ -207,17 +202,22 @@
     items: 1
   });
 
-  // Init AOS
+  // Init AOS lebih awal agar konten tidak menunggu semua gambar/iframe selesai dimuat
   function aos_init() {
-    AOS.init({
-      duration: 1000,
-      easing: "ease-in-out-back",
-      once: true
-    });
+    if (window.AOS) {
+      AOS.init({
+        duration: 650,
+        easing: "ease-out",
+        once: true,
+        startEvent: 'DOMContentLoaded'
+      });
+    }
   }
-  $(window).on('load', function() {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', aos_init, { once: true });
+  } else {
     aos_init();
-  });
+  }
 
   // Intro carousel
   var heroCarousel = $("#heroCarousel");
@@ -238,3 +238,68 @@
 
   
 })(jQuery);
+/* News like button */
+(function () {
+  function applyLiked(beritaId, likes) {
+    document.querySelectorAll('[data-like-btn][data-berita-id="' + beritaId + '"]').forEach(function (btn) {
+      btn.classList.add('is-liked');
+      btn.classList.remove('is-loading');
+      btn.classList.remove('is-bump');
+      void btn.offsetWidth;
+      btn.classList.add('is-bump');
+      btn.dataset.liked = '1';
+      btn.setAttribute('aria-pressed', 'true');
+      btn.title = 'Anda sudah menyukai berita ini';
+      btn.disabled = false;
+
+      var icon = btn.querySelector('i');
+      if (icon) {
+        icon.className = 'bx bxs-like';
+      }
+
+      var count = btn.querySelector('[data-like-count]');
+      if (count && likes !== undefined && likes !== null) {
+        count.textContent = likes;
+      }
+    });
+  }
+
+  document.addEventListener('click', function (event) {
+    var btn = event.target.closest('[data-like-btn]');
+    if (!btn) {
+      return;
+    }
+
+    event.preventDefault();
+    if (btn.classList.contains('is-liked') || btn.classList.contains('is-loading')) {
+      return;
+    }
+
+    var beritaId = btn.getAttribute('data-berita-id');
+    btn.classList.add('is-loading');
+
+    fetch(btn.getAttribute('data-like-url'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': btn.getAttribute('data-csrf') || '',
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify({})
+    })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error('Like request failed');
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        applyLiked(beritaId, data.likes);
+      })
+      .catch(function () {
+        btn.classList.remove('is-loading');
+      });
+  });
+})();

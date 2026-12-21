@@ -73,7 +73,7 @@
                                                         <a href="{{route('admin.kategori.edit', ['kategori' => $item->id])}}" class="btn btn-primary btn-sm">
                                                             <i class="fa fa-pencil"></i>
                                                         </a>
-                                                        <form action="kategori/{{ $item->id }}" class="d-inline" method="POST" onsubmit="return confirm('yakin hapus data')">
+                                                        <form action="kategori/{{ $item->id }}" class="d-inline" method="POST" data-confirm="Apakah Anda yakin ingin menghapus kategori ini?" data-confirm-item="{{ $item->name }}">
                                                             @method('delete')
                                                             @csrf
                                                             <button class="btn btn-danger btn-sm">

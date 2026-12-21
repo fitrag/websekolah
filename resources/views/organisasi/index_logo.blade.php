@@ -3,7 +3,7 @@
 @section('content')
 
 <section id="deatilberita" class="contact">
-    <div class="hero-berita" style="background-image: url('{{ asset('img/' . $pengaturan->tumbnail) }}'); height: 200px;"> 
+    <div class="hero-berita" style="background-image: url('{{ asset('images/header/' . ($pengaturan->header_content ?? '')) }}'); height: 200px;"> 
         <div class="overlay-berita">
             <div class="container">
                 <br>
@@ -41,27 +41,7 @@
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="mb-4">
-                    <div class="info-box">
-                        <i class="bx bx-link"></i>
-                        <h3>Update Berita</h3>
-
-                        <br>
-                        @foreach($berita as $item)
-                            <div class="media my-3">
-                                <img class="rounded mr-3" src=" {{ asset('images/berita/' . $item->foto1) }}"
-                                    style="height:60px; width:60px; object-fit: cover; object-position: center;" alt="">
-                                <div class="media-body">
-                                    <div>
-                                        <a href="{{ url('show/' . $item->id)}}"> {{  Str::limit(strip_tags($item->title), 20)}}</a>
-                                    </div>
-                                    {{date('d-M-Y', strtotime($item->edit_at))}}
-
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
+                 @include('components.updateberita')
                 <div class="info-box mt-2">
                     <h3 class="font-weight-bold mb-3">Events Sekolah</h3>
                     @foreach($events as $event)
@@ -73,7 +53,7 @@
                                     <div class="event-month">{{ \Carbon\Carbon::parse($event->tgl)->format('M') }}</div>
                                 </div>
                                 <div class="flex-grow-1">
-                                    <div class="event-title">{{$event->judul }}</div>
+                                    <div class="event-title">{{\Illuminate\Support\Str::limit(strip_tags($event->judul), 20) }}</div>
                                     <div class="event-details">📅
                                         {{ \Carbon\Carbon::parse($event->tgl)->format('d M Y H:i:s') }}
                                     </div>

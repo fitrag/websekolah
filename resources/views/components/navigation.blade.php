@@ -10,18 +10,12 @@
         </ul>
 
       </div>
-      <div class="marquee-container">
-        <div class="marquee-text">
-          🌟 Selamat datang di web SMKN 1 Seputih Agung! 🌟
-        </div>
-      </div>
+      @php $sosmed = \App\Models\Pengaturan::first(); @endphp
       <div class="social-links">
-        
-        <a href="#" class="twitter"><i class="icofont-twitter"></i></a>
-        <a href="https://www.facebook.com/officialskansaseputihagung" class="facebook" target="_blank"><i class="icofont-facebook"></i></a>
-        <a href="https://www.instagram.com/official_smkn1seputihagung?igsh=amQzMnY5MTB2bm4=" class="instagram" target="_blank"><i class="icofont-instagram"></i></a>
-        <a href="#" class="skype"><i class="icofont-skype"></i></a>
-        <a href="#" class="linkedin"><i class="icofont-linkedin"></i></i></a>
+        <a href="{{ filled($sosmed->facebook ?? null) ? $sosmed->facebook : '#' }}" class="facebook" target="_blank" rel="noopener" aria-label="Facebook"><i class="icofont-facebook"></i></a>
+        <a href="{{ filled($sosmed->twitter ?? null) ? $sosmed->twitter : '#' }}" class="twitter" target="_blank" rel="noopener" aria-label="Twitter"><i class="icofont-twitter"></i></a>
+        <a href="{{ filled($sosmed->instagram ?? null) ? $sosmed->instagram : '#' }}" class="instagram" target="_blank" rel="noopener" aria-label="Instagram"><i class="icofont-instagram"></i></a>
+        <a href="{{ filled($sosmed->youtube ?? null) ? $sosmed->youtube : '#' }}" class="youtube" target="_blank" rel="noopener" aria-label="YouTube"><i class="icofont-youtube"></i></a>
       </div>
     </div>
   </section>
@@ -33,7 +27,7 @@
       <div class="logo mr-auto">
         
         <h1 class="text-light">
-          <img width="40" src="{{ asset('images/LOGO_SMK.png') }}" alt="" class="rounded-circle mr-2">
+          <img width="40" height="40" src="{{ \App\Support\ImageOptimizer::url('images/LOGO_SMK.png', 96, 82) }}" alt="Logo SMKN 1 Seputih Agung" class="rounded-circle mr-2" loading="eager" decoding="async">
             <a href="home"><span>SMKN1-Sepa</span></a>
           </h1>
         <!-- Uncomment below if you prefer to use an image logo -->
@@ -53,7 +47,7 @@
                       <a href="{{ url('sejarah') }}#sejarah">Sejarah</a>
                   </li>
                   <li class="{{ Request::is('sejarah*') ? 'active' : '' }}">
-                      <a href="{{ url('sejarah') }}">Visi dan Misi</a>
+                      <a href="{{ url('sejarah') }}#visi-misi">Visi dan Misi</a>
                   </li>
                   <li class="{{ Request::is('portfolio*') ? 'active' : '' }}">
                       <a href="{{ url('portofolio') }}#portfolio">Portofolio</a>
@@ -72,59 +66,85 @@
                   </li>
               </ul>
           </li>
-          <li class="drop-down"><a href="">Kurikulum</a>
+          
+          <li class="drop-down {{ Request::is('sejarah*') || Request::is('peraturan-akademik*') || Request::is('eskul*') || Request::is('prestasi-siswa*') || Request::is('produk-siswa*') || Request::is('alumni*') ? 'active' : '' }}">
+              <a href="#">Kesiswaan</a>
             <ul>
-              <li class="drop-down"><a href="">P.Sekolah</a>
-                <ul>
-                  <li><a href="#">Kelas Industri</a></li>
-                  <li><a href="#">Teaching Factory</a></li>
-                  <li><a href="#">Lembaga Sertifikasi Profesi (LSP-1)</a></li>
-                </ul>
+              <li class="{{ Request::is('peraturan-akademik*') ? 'active' : '' }}">
+                  <a href="{{ route('peraturan-akademik') }}">Peraturan Akademik</a>
               </li>
-              <li><a href="#">Spektrum Kurikulum</a></li>
-              <li><a href="#">Struktur Kurikulum</a></li>
-              <li><a href="#">Penilaian</a></li>
-              <li><a href="#">Kalender Pendidikan</a></li>
-              <li><a href="#">Dasar Hukum</a></li>
-              <li><a href="#team">Daftar Guru</a></li>
-              <li><a href="#">Daftar Staf</a></li>
-              
+              <li class="{{ Request::is('eskul*') ? 'active' : '' }}">
+                      <a href="{{ url('/eskul') }}">Ekstrakurikuler</a>
+                  </li>
+              <li class="{{ Request::is('prestasi-siswa*') ? 'active' : '' }}">
+                  <a href="{{ route('prestasi.siswa') }}">Prestasi Siswa</a>
+              </li>
+              <li class="{{ Request::is('produk-siswa*') ? 'active' : '' }}">
+                  <a href="{{ route('produk.siswa') }}">Produk Siswa</a>
+              </li>
+              <li class="{{ Request::is('alumni*') ? 'active' : '' }}">
+                  <a href="{{ route('alumni.public') }}">Alumni</a>
+              </li>
             </ul>
           </li>
-          <li class="drop-down"><a href="">Kesiswaan</a>
+          <li class="drop-down {{ Request::is('hki*') || Request::is('show-logo-mou*') ? 'active' : '' }}">
+              <a href="#">HKI</a>
             <ul>
-              <li><a href="#">Peraturan Akademik</a></li>
-              <li><a href="#">Ekstrakurikuler</a></li>
-              <li><a href="#">Prestasi Siswa</a></li>
-              <li><a href="#">Produk Siswa</a></li>
-              <li><a href="#">Alumni</a></li>
+              <li class="{{ Request::is('hki/mou*') || Request::is('show-logo-mou*') ? 'active' : '' }}">
+                  <a href="{{ route('hki.mou') }}">MoU Kerjasama</a>
+              </li>
+              <li class="{{ Request::is('hki/prakerin*') ? 'active' : '' }}">
+                  <a href="{{ route('hki.prakerin') }}">Praktik Kerja Industri</a>
+              </li>
+              <li class="{{ Request::is('hki/kunjungan-industri*') ? 'active' : '' }}">
+                  <a href="{{ route('hki.kunjungan') }}">Kunjungan Industri</a>
+              </li>
+              <li class="{{ Request::is('hki/magang*') ? 'active' : '' }}">
+                  <a href="{{ route('hki.magang') }}">Magang</a>
+              </li>
             </ul>
           </li>
-          <li class="drop-down"><a href="">HKI</a>
+          @php $navJurusans = \App\Models\Jurusan::where('status', 'publish')->orderBy('id')->get(['name', 'slug']); @endphp
+          <li class="drop-down {{ Request::is('jurusan*') ? 'active' : '' }}"><a href="javascript:void(0)">P.Keahlian</a>
             <ul>
-              <li><a href="#">MoU Kerjasama</a></li>
-              <li><a href="#">Praktik Kerja Industri</a></li>
-              <li><a href="#">Kunjungan Industri</a></li>
-              <li><a href="#">Magang</a></li>
+              @foreach ($navJurusans as $navJur)
+                <li class="{{ Request::is('jurusan/' . $navJur->slug) ? 'active' : '' }}">
+                  <a href="{{ route('jurusan', $navJur->slug) }}">{{ $navJur->name }}</a>
+                </li>
+              @endforeach
             </ul>
           </li>
-          <li class="drop-down"><a href="">P.Keahlian</a>
+          <li class="drop-down {{ Request::is('kalender-pendidikan*') || Request::is('kelas-industri*') || Request::is('lsp*') || Request::is('spektrum-kurikulum*') || Request::is('tefa*') ? 'active' : '' }}">
+            <a href="#">Kurikulum</a>
             <ul>
-              <li><a href="#">Teknik Pengelasan</a></li>
-              <li><a href="#">Teknik Otomotif Kendaraan Ringan</a></li>
-              <li><a href="#">Teknik Bisnis Sepeda Motor</a></li>
-              <li><a href="#">Bisnis Daring dan Pemasaran</a></li>
-              <li><a href="#">Multimedia</a></li>
-              <li><a href="#">Teknik Komputer dan Jaringan</a></li>
+              <li class="{{ Request::is('kalender-pendidikan*') ? 'active' : '' }}">
+                <a href="{{ route('kalender-pendidikan') }}">Kalender Pendidikan</a>
+              </li>
+              <li class="{{ Request::is('kelas-industri*') ? 'active' : '' }}">
+                <a href="{{ route('kelas-industri') }}">Kelas Industri</a>
+              </li>
+              <li class="{{ Request::is('lsp*') ? 'active' : '' }}">
+                <a href="{{ route('lsp') }}">LSP</a>
+              </li>
+              <li class="{{ Request::is('spektrum-kurikulum*') ? 'active' : '' }}">
+                <a href="{{ route('spektrum-kurikulum') }}">Spektrum Kurikulum</a>
+              </li>
+              <li class="{{ Request::is('tefa*') ? 'active' : '' }}">
+                <a href="{{ route('tefa') }}">Tefa</a>
+              </li>
             </ul>
           </li>
-          <li class="drop-down {{ Request::is('berita*')  ? 'active' : '' }}"><a href="">Informasi</a>
+          <li class="drop-down {{ Request::is('berita*') || Request::is('pengumuman*')|| Request::is('agenda*') ? 'active' : '' }}"><a href="">Informasi</a>
             <ul>
-              <li><a href="{{ url('berita') }}#berita">Berita Sekolah</a></li>
-              <li><a href="#">Pengumuman Sekolah</a></li>
-              <li><a href="#">Agenda Sekolah</a></li>
-              <li><a href="galeri_foto">Galeri Foto</a></li>
-              <li><a href="#">Galeri Video</a></li>
+              <li class="{{ Request::is('berita*') ? 'active' : '' }}">
+                <a href="{{ url('berita') }}#berita">Berita Sekolah</a>
+              </li>
+              <li class="{{ Request::is('pengumuman*') ? 'active' : '' }}">
+                <a href="{{ url('pengumuman') }}">Pengumuman Sekolah</a>
+              </li>
+              <li class="{{ Request::is('agenda*') ? 'active' : '' }}">
+                <a href="{{ url('agenda') }}">Agenda Sekolah</a>
+              </li>
             </ul>
           </li>
           
@@ -134,5 +154,18 @@
       </nav><!-- .nav-menu -->
 
     </div>
-  </header>
+  </header><!-- .header -->
+
+  @php
+    $teksBerjalan = \App\Models\TeksBerjalan::published()->orderBy('id')->pluck('teks')->filter()->values();
+  @endphp
+  @if ((request()->is('/') || request()->is('beranda')) && $teksBerjalan->isNotEmpty())
+    @php
+      $marqueeText = $teksBerjalan->implode('     •     ');
+      $marqueeDuration = max(15, min(90, (int) ceil(mb_strlen($marqueeText) / 6)));
+    @endphp
+    <div id="marquee-bar">
+      <div class="marquee-track" style="animation-duration: {{ $marqueeDuration }}s">{{ $marqueeText }}</div>
+    </div>
+  @endif
 </div>

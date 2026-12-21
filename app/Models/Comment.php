@@ -8,10 +8,15 @@ class Comment extends Model
 {
     protected $guarded = [''];
 
+    protected $casts = [
+        'read_at' => 'datetime',
+    ];
+
     public function berita()
     {
         return $this->belongsTo(Berita::class);
     }
+
     public function replies()
     {
         return $this->hasMany(Comment::class, 'parent_id')->with('replies');

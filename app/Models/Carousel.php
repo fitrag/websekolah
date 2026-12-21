@@ -18,4 +18,15 @@ class Carousel extends Model
     {
         return $this->belongsTo(Category::class,'categorie_id');
     }
+
+    /**
+     * URL embed video yang siap dipakai di iframe (null bila kosong / tidak valid).
+     * Kolom `embeded` berisi "-" bila tidak ada video.
+     */
+    public function getEmbedUrlAttribute(): ?string
+    {
+        $value = trim((string) $this->embeded);
+
+        return ($value === '' || $value === '-') ? null : Berita::normalizeEmbedUrl($value);
+    }
 }

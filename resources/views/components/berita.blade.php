@@ -16,7 +16,7 @@
                     <div class="image-wrapper">
                         <img src="{{ asset('images/berita/' . $thumbnail[0]) }}" class="img-fluid" alt="{{ $headline->title }}">
                         <span class="tanggal-overlay">
-                            <i class="bx bx-calendar"></i> {{ \Carbon\Carbon::parse($headline->created_at)->translatedFormat('l, d F Y') }}
+                            <i class="bx bx-calendar"></i> {{ \App\Support\Tanggal::format($headline->created_at) }}
                             |&nbsp; {{ $headline->comments->count() }} <i class="bx bx-message"></i> |
                              {{ $headline->views }}x dilihat 
                         </span>
@@ -28,7 +28,7 @@
                 <div class="col-md-8" data-aos="fade-up">
                     <p class="text-primary fw-semibold mb-1">#headline</p>
                     <h4 class="fw-bold">{{ $headline->title }}</h4>
-                    <p style="text-align: justify;">{{ Str::limit(strip_tags($headline->body), 200) }}</p>
+                    <p style="text-align: justify;">{{ Str::limit(strip_tags($headline->body), 700) }}</p>
                     <a href="{{ url('show/' .$headline->id) }}" class="btn btn-primary btn-sm">READ POST</a>
                 </div>
             </div>
@@ -42,10 +42,10 @@
                         <div class="image-wrapper">
                             <img src="{{ asset('images/berita/' . $item->foto1) }}" class="card-img-top" alt="{{ $item->judul }}">
                             <div class="card-body">
-                                <h6 class="card-title mt-2 text-left"><a href="{{ url('show/' . $item->id)}}" class="btn-outline-primar">{{ $item->title }}</a></h6>
+                                <h6 class="card-title mt-2 text-left"><strong>{{ $item->title }}</strong> </h6>
                                 <small class="text-muted">
                                     <i class="bx bx-calendar"></i>
-                                    {{ \Carbon\Carbon::parse($item->created_at)->translatedFormat('l, d F Y') }} |
+                                    {{ \App\Support\Tanggal::format($item->created_at) }} |
                                     &nbsp; {{ $item->comments->count() }} <i class="bx bx-message"></i> | {{ $item->views }}x dilihat
                                 </small>
                                 <p class="card-text" style="text-align: justify;">{{ Str::limit(strip_tags($item->body), 100) }}</p>

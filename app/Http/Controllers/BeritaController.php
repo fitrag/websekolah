@@ -3,27 +3,28 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Models\{Berita,Category};
-use Carbon\Carbon;
-use File;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use App\Models\{Berita, Category};
+use Carbon\Carbon;
 
 class BeritaController extends Controller
 {
-    
+    private const MAX_IMAGES = 4;
+    private const IMAGE_DIRECTORY = 'images/berita';
+
     public function index()
     {
-        $berita = Berita::orderby('id','DESC')->get();
-        // $dataThumbnail = $berita->thumbnail;
-        // $thumbnail= explode(',', $dataThumbnail);
-        return view('admin.berita.index_berita', compact('berita'));
+        $berita = Berita::with('categori')->orderby('id', 'DESC')->get();
+        $categori = Category::orderby('name', 'ASC')->get();
+        return view('admin.berita.index_berita', compact('berita', 'categori'));
     }
 
-
+    // Form tambah/edit sekarang berupa modal di halaman index.
     public function create()
     {
-        $categori = Category::orderby('name','ASC')->get();
-        return view('admin.berita.create_berita', compact('categori'));
+        return redirect()->route('admin.berita.index', ['tambah' => 1]);
     }
 
     /**
@@ -31,76 +32,51 @@ class BeritaController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
-            'category_id' => 'required',
-            'title'        => 'required',
-            'body'        => 'required',
-            
-        ]);
-
-        if($request->file('thumbnail') == '') {
-            $thumbnail = NULL;
-        } else {
-            $file = $request->file('thumbnail');
-            $dt = Carbon::now();
-            $acak  = $file->getClientOriginalExtension();
-            $fileName = $request->categorie_id.'-'.$dt->format('Y-m-d-H-i-s').'.'.$acak; 
-            $request->file('thumbnail')->move("images/berita", $fileName);
-            $thumbnail = $fileName;
+        $validator = $this->validator($request);
+        if ($validator->fails()) {
+            return $this->fail($validator, $request, 'addBeritaModal');
         }
 
-        if($request->file('foto1') == '') {
-            $foto1 = NULL;
-        } else {
-            $foto1s = $request->file('foto1');
-            $dt = Carbon::now();
-            $acak1  = $foto1s->getClientOriginalExtension();
-            $fileNamefoto1 = $request->categorie_id.'1-'.$dt->format('Y-m-d-H-i-s').'.'.$acak1; 
-            $request->file('foto1')->move("images/berita", $fileNamefoto1);
-            $foto1 = $fileNamefoto1;
-        }
-        if($request->file('foto2') == '') {
-            $foto2 = NULL;
-        } else {
-            $foto2s = $request->file('foto2');
-            $dt = Carbon::now();
-            $acak2  = $foto2s->getClientOriginalExtension();
-            $fileNamefoto2 = $request->categorie_id.'2-'.$dt->format('Y-m-d-H-i-s').'.'.$acak2; 
-            $request->file('foto2')->move("images/berita", $fileNamefoto2);
-            $foto2 = $fileNamefoto2;
-        }
-        
-        if($request->file('foto3') == '') {
-            $foto3 = NULL;
-        } else {
-            $foto3s = $request->file('foto3');
-            $dt = Carbon::now();
-            $acak3  = $foto3s->getClientOriginalExtension();
-            $fileNamefoto3 = $request->categorie_id.'3-'.$dt->format('Y-m-d-H-i-s').'.'.$acak3; 
-            $request->file('foto3')->move("images/berita", $fileNamefoto3);
-            $foto3 = $fileNamefoto3;
-        }
-        
-        $user_id = auth()->id();
+        $embedUrl = Berita::normalizeEmbedUrl($request->input('embeded'));
 
-        $t =$thumbnail.','.$foto1.','.$foto2.','.$foto3;
-        // $thumbnail = implode(",",Input::get(array('t')));
+        $files = $this->normalizeFiles($request->file('images', []));
+
+        // Dukungan kompatibilitas untuk input lama (thumbnail, foto1, foto2, foto3)
+        if (empty($files)) {
+            $legacyFiles = [];
+            foreach (['thumbnail', 'foto1', 'foto2', 'foto3'] as $field) {
+                if ($request->hasFile($field)) {
+                    $legacyFiles[] = $request->file($field);
+                }
+            }
+            $files = $legacyFiles;
+        }
+
+        if (count($files) > self::MAX_IMAGES) {
+            return $this->fail(new \Illuminate\Support\MessageBag([
+                'images' => 'Maksimal ' . self::MAX_IMAGES . ' gambar dapat diunggah.',
+            ]), $request, 'addBeritaModal');
+        }
+
+        $uploadedImages = $this->uploadImages($files, $request->category_id);
+        $imageAttributes = $this->buildImageAttributes($uploadedImages);
+
         Berita::create([
-            'category_id'    => $request->category_id,
-            'title'           => $request->title,
-            'slug'            => Str::slug($request->title),
-            'body'            => $request->body,
-            'embeded'         => $request->embeded,
-            'thumbnail'       => $t,
-            'foto1'            => $foto1,
-            'foto2'            => $foto2,
-            'foto3'            => $foto3,
-            'status'           => $request->status,
-            'edit_at'          => $request->edit_at,
-            'user_id'          => $user_id,
+            'category_id' => $request->category_id,
+            'title' => $request->title,
+            'slug' => Str::slug($request->title),
+            'body' => $request->body,
+            'emebed' => $embedUrl,
+            'thumbnail' => $imageAttributes['thumbnail'],
+            'foto1' => $imageAttributes['foto1'],
+            'foto2' => $imageAttributes['foto2'],
+            'foto3' => $imageAttributes['foto3'],
+            'status' => $request->status ?: 'publish',
+            'edit_at' => $request->edit_at ?: Carbon::now()->toDateString(),
+            'user_id' => auth()->id(),
         ]);
 
-        return redirect('admin/berita')->with('status','Data behasil ditambah');
+        return redirect('admin/berita')->with('status', 'Data berhasil ditambah');
     }
 
     /**
@@ -116,14 +92,7 @@ class BeritaController extends Controller
      */
     public function edit($id)
     {
-        $categori = Category::all();
-        $data = Berita::findOrFail($id);
-        $thumbnail = $data->thumbnail;
-        // $thumbnail = implode(",",Input::get(array('t')));
-        $thumbnail= explode(',', $thumbnail);
-        $judul=$thumbnail[0];
-    
-        return view('admin.berita.edit_berita', compact('data','categori','judul'));
+        return redirect()->route('admin.berita.index', ['edit' => $id]);
     }
 
     /**
@@ -131,167 +100,226 @@ class BeritaController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $this->validate($request,[
-            'categorie_id' => 'required',
-            'title'        => 'required',
-            'body'        => 'required',
-            
+        $berita = Berita::findOrFail($id);
+        $currentImages = $this->extractImages($berita);
+
+        $keepImages = $request->input('keep_images', []);
+        if (!is_array($keepImages)) {
+            $keepImages = [$keepImages];
+        }
+        $keepImages = array_map(fn ($image) => trim((string) $image), $keepImages);
+        $keptImages = array_values(array_intersect($currentImages, $keepImages));
+
+        $newFiles = $this->normalizeFiles($request->file('images', []));
+
+        $validator = $this->validator($request);
+        $validator->after(function ($v) use ($keptImages, $newFiles) {
+            if (count($keptImages) + count($newFiles) > self::MAX_IMAGES) {
+                $v->errors()->add('images', 'Total gambar maksimal ' . self::MAX_IMAGES . '. Hapus beberapa gambar terlebih dahulu.');
+            }
+        });
+        if ($validator->fails()) {
+            return $this->fail($validator, $request, 'editBeritaModal' . $berita->id);
+        }
+
+        $embedUrl = Berita::normalizeEmbedUrl($request->input('embeded'));
+
+        // Hapus file lama yang tidak dipertahankan
+        foreach (array_diff($currentImages, $keptImages) as $removedImage) {
+            $this->deleteImageFile($removedImage);
+        }
+
+        $uploadedImages = $this->uploadImages($newFiles, $request->category_id);
+        $allImages = array_merge($keptImages, $uploadedImages);
+        $imageAttributes = $this->buildImageAttributes($allImages);
+
+        $berita->category_id = $request->category_id;
+        $berita->title = $request->title;
+        $berita->slug = Str::slug($request->title);
+        $berita->body = $request->body;
+        $berita->emebed = $embedUrl;
+        $berita->thumbnail = $imageAttributes['thumbnail'];
+        $berita->foto1 = $imageAttributes['foto1'];
+        $berita->foto2 = $imageAttributes['foto2'];
+        $berita->foto3 = $imageAttributes['foto3'];
+        if ($request->filled('edit_at')) {
+            $berita->edit_at = $request->edit_at;
+        }
+        if ($request->filled('status')) {
+            $berita->status = $request->status;
+        }
+        $berita->save();
+
+        return redirect('admin/berita')->with('status', 'Data berhasil diubah');
+    }
+
+    /**
+     * Tambah like pada berita (1 like per sesi browser).
+     */
+    public function like(Request $request, $id)
+    {
+        $berita = Berita::findOrFail($id);
+        $sessionKey = 'liked_berita_' . $berita->id;
+
+        if (!$request->session()->has($sessionKey)) {
+            $berita->increment('likes');
+            $request->session()->put($sessionKey, true);
+        }
+
+        return response()->json([
+            'liked' => true,
+            'likes' => (int) $berita->fresh()->likes,
         ]);
-
-        $berita = Berita::find($id);
-
-        if($request->has('thumbnail'))
-        {
-            $namafile = $berita->thumbnail;
-            File::delete('images/berita/'.$namafile);
-
-            $file = $request->file('thumbnail');
-            $dt = Carbon::now();
-            $acak  = $file->getClientOriginalExtension();
-            $fileName = $request->categorie_id.'-'.$dt->format('Y-m-d-H-i-s').'.'.$acak; 
-            $request->file('thumbnail')->move("images/berita", $fileName);
-            $thumbnail = $fileName;
-
-            $berita->categorie_id = $request->categorie_id;
-            $berita->title = $request->title;
-            $berita->slug = Str::slug($request->title);
-            $berita->body = $request->body;
-            $berita->embeded = $request->embeded;
-            $berita->thumbnail = $thumbnail;
-            
-        }
-        else 
-        {
-            $berita->categorie_id = $request->categorie_id;
-            $berita->title = $request->title;
-            $berita->slug = Str::slug($request->title);
-            $berita->body = $request->body;
-            $berita->embeded = $request->embeded;
-        }
-
-         //foto1
-
-        if($request->has('foto1'))
-        {
-            $namafile = $berita->foto1;
-            File::delete('images/berita/'.$namafile);
-
-            $file = $request->file('foto1');
-            $dt = Carbon::now();
-            $acak  = $file->getClientOriginalExtension();
-            $fileName = $request->categorie_id.'-'.$dt->format('Y-m-d-H-i-s').'.'.$acak; 
-            $request->file('foto1')->move("images/berita", $fileName);
-            $foto1 = $fileName;
-
-            $berita->categorie_id = $request->categorie_id;
-            $berita->title = $request->title;
-            $berita->slug = Str::slug($request->title);
-            $berita->body = $request->body;
-            $berita->embeded = $request->embeded;
-            $berita->foto1 = $foto1;
-            
-        }
-        else 
-        {
-            $berita->categorie_id = $request->categorie_id;
-            $berita->title = $request->title;
-            $berita->slug = Str::slug($request->title);
-            $berita->body = $request->body;
-            $berita->embeded = $request->embeded;
-        }
-
-     //foto2
-        if($request->has('foto2'))
-        {
-            $namafile = $berita->foto2;
-            File::delete('images/berita/'.$namafile);
-
-            $file = $request->file('foto2');
-            $dt = Carbon::now();
-            $acak  = $file->getClientOriginalExtension();
-            $fileName = $request->categorie_id.'-'.$dt->format('Y-m-d-H-i-s').'.'.$acak; 
-            $request->file('foto2')->move("images/berita", $fileName);
-            $foto2 = $fileName;
-
-            $berita->categorie_id = $request->categorie_id;
-            $berita->title = $request->title;
-            $berita->slug = Str::slug($request->title);
-            $berita->body = $request->body;
-            $berita->embeded = $request->embeded;
-            $berita->foto2 = $foto2;
-            
-        }
-        else 
-        {
-            $berita->categorie_id = $request->categorie_id;
-            $berita->title = $request->title;
-            $berita->slug = Str::slug($request->title);
-            $berita->body = $request->body;
-            $berita->embeded = $request->embeded;
-        }
-    
-    //foto3
-        if($request->has('foto3'))
-        {
-            $namafile = $berita->foto3;
-            File::delete('images/berita/'.$namafile);
-
-            $file = $request->file('foto3');
-            $dt = Carbon::now();
-            $acak  = $file->getClientOriginalExtension();
-            $fileName = $request->categorie_id.'-'.$dt->format('Y-m-d-H-i-s').'.'.$acak; 
-            $request->file('foto3')->move("images/berita", $fileName);
-            $foto3 = $fileName;
-
-            $berita->categorie_id = $request->categorie_id;
-            $berita->title = $request->title;
-            $berita->slug = Str::slug($request->title);
-            $berita->body = $request->body;
-            $berita->embeded = $request->embeded;
-            $berita->foto3 = $foto3;
-            
-        }
-        else 
-        {
-            $berita->categorie_id = $request->categorie_id;
-            $berita->title = $request->title;
-            $berita->slug = Str::slug($request->title);
-            $berita->body = $request->body;
-            $berita->embeded = $request->embeded;
-        }
-    
-        $berita->update();
-        return redirect('berita')->with('status','Data behasil diubah');
     }
 
     public function update_publish($id)
     {
-        $berita = Berita::find($id);
+        $berita = Berita::findOrFail($id);
         $berita->status = 'publish';
-        $berita->update();
-        return redirect('admin/berita')->with('status','Status behasil diubah');
+        $berita->save();
+
+        return redirect('admin/berita')->with('status', 'Status berhasil diubah');
     }
+
     /**
      * Remove the specified resource from storage.
      */
     public function destroy($id)
     {
-        $berita = Berita::find($id);
+        $berita = Berita::findOrFail($id);
 
-        $namafile = $berita->thumbnail;
-        File::delete('images/berita/'.$namafile);
+        foreach ($this->extractImages($berita) as $image) {
+            $this->deleteImageFile($image);
+        }
 
-        $namafile1 = $berita->foto1;
-        File::delete('images/berita/'.$namafile1);
-        
-        $namafile2 = $berita->foto2;
-        File::delete('images/berita/'.$namafile2);
-
-        $namafile3 = $berita->foto3;
-        File::delete('images/berita/'.$namafile3);
-        
         $berita->delete();
 
-        return redirect('admin/berita')->with('status','Data behasil hapus');
+        return redirect('admin/berita')->with('status', 'Data berhasil dihapus');
+    }
+
+    private function validator(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'category_id' => 'required|exists:categories,id',
+            'title' => 'required|string|max:255',
+            'body' => 'required|string',
+            'embeded' => 'nullable|string|max:2000',
+            'status' => 'nullable|in:publish,pending',
+            'edit_at' => 'nullable|date',
+            'keep_images' => 'nullable|array',
+            'keep_images.*' => 'string',
+            'images' => 'nullable|array|max:' . self::MAX_IMAGES,
+            'images.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], $this->validationMessages());
+
+        $validator->after(function ($v) use ($request) {
+            if ($request->filled('embeded') && !Berita::normalizeEmbedUrl($request->input('embeded'))) {
+                $v->errors()->add('embeded', 'Link video tidak valid. Gunakan link YouTube, Vimeo, Google Drive, atau kode embed iframe.');
+            }
+        });
+
+        return $validator;
+    }
+
+    private function validationMessages(): array
+    {
+        return [
+            'category_id.required' => 'Kategori wajib dipilih.',
+            'category_id.exists' => 'Kategori yang dipilih tidak ditemukan.',
+            'title.required' => 'Judul wajib diisi.',
+            'body.required' => 'Isi berita wajib diisi.',
+            'embeded.max' => 'Link video maksimal 2000 karakter.',
+            'status.in' => 'Status tidak valid.',
+            'edit_at.date' => 'Format tanggal tidak valid.',
+            'images.array' => 'Format unggahan gambar tidak valid.',
+            'images.max' => 'Maksimal ' . self::MAX_IMAGES . ' gambar dapat diunggah sekaligus.',
+            'images.*.image' => 'File harus berupa gambar.',
+            'images.*.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
+            'images.*.max' => 'Ukuran setiap gambar maksimal 2MB.',
+        ];
+    }
+
+    private function fail($validator, Request $request, string $modal)
+    {
+        return redirect()->route('admin.berita.index')
+            ->withErrors($validator)
+            ->withInput($request->except('images'))
+            ->with('open_modal', $modal);
+    }
+
+    private function normalizeFiles($files): array
+    {
+        if (empty($files)) {
+            return [];
+        }
+
+        if (!is_array($files)) {
+            $files = [$files];
+        }
+
+        return array_values(array_filter($files));
+    }
+
+    private function uploadImages(array $files, $categoryId): array
+    {
+        $directory = public_path(self::IMAGE_DIRECTORY);
+        if (!File::isDirectory($directory)) {
+            File::makeDirectory($directory, 0755, true);
+        }
+
+        $uploaded = [];
+        foreach (array_values($files) as $index => $file) {
+            if (!$file || !$file->isValid()) {
+                continue;
+            }
+
+            $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
+            $fileName = $categoryId . '-' . Carbon::now()->format('Y-m-d-H-i-s')
+                . '-' . ($index + 1) . '-' . Str::lower(Str::random(8)) . '.' . $extension;
+
+            $file->move($directory, $fileName);
+            $uploaded[] = $fileName;
+        }
+
+        return $uploaded;
+    }
+
+    private function buildImageAttributes(array $images): array
+    {
+        $images = array_values($images);
+        $thumbnail = $images[0] ?? null;
+        // Jika hanya 1 gambar, pakai juga untuk foto1 agar kartu/berita terkait tetap tampil
+        $foto1 = $images[1] ?? $images[0] ?? null;
+        $foto2 = $images[2] ?? null;
+        $foto3 = $images[3] ?? null;
+
+        return [
+            'thumbnail' => implode(',', [
+                $thumbnail ?? '',
+                $foto1 ?? '',
+                $foto2 ?? '',
+                $foto3 ?? '',
+            ]),
+            'foto1' => $foto1,
+            'foto2' => $foto2,
+            'foto3' => $foto3,
+        ];
+    }
+
+    private function extractImages(Berita $berita): array
+    {
+        return $berita->image_files;
+    }
+
+    private function deleteImageFile(?string $fileName): void
+    {
+        if (!$fileName) {
+            return;
+        }
+
+        $path = public_path(self::IMAGE_DIRECTORY . '/' . $fileName);
+        if (File::exists($path)) {
+            File::delete($path);
+        }
     }
 }
